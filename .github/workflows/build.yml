@@ -1,68 +1,42 @@
-name: build-windows
- 
+name: build
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
- 
 permissions:
   contents: write
- 
 jobs:
-  windows:
-    runs-on: windows-latest
+  win:
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
- 
-      - name: Install Qt6
-        uses: jurplel/install-qt-action@v4
+      - uses: jurplel/install-qt-action@v4
         with:
           version: '6.6.1'
           arch: win64_msvc2019_64
-          cache: true
- 
-      - name: Install OpenSSL (best effort)
-        shell: pwsh
+      - name: deps
         continue-on-error: true
-        run: choco install openssl --no-progress -y
- 
-      - name: Configure
-        shell: pwsh
+        run: choco install openssl -y --no-progress
+      - name: build
         run: |
-          $env:PATH = "C:\Program Files\OpenSSL-Win64\bin;$env:PATH"
           cmake -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release
- 
-      - name: Build
-        run: cmake --build build --config Release --parallel
- 
-      - name: Deploy Qt runtime
-        shell: pwsh
+          cmake --build build --config Release --parallel
+      - name: pack
         run: |
-          $exe = Get-ChildItem -Path build/Release/*.exe | Select-Object -First 1
-          if (-not $exe) { throw "build/Release 下没有 exe" }
-          Write-Host "deploying $($exe.Name)"
-          windeployqt --release --compiler-runtime --no-translations --no-opengl-sw $exe.FullName
- 
-      - name: Bundle OpenSSL DLLs
-        shell: pwsh
-        continue-on-error: true
-        run: |
-          Get-ChildItem "C:\Program Files\OpenSSL-Win64\bin\*.dll" -ErrorAction SilentlyContinue |
-            Copy-Item -Destination build/Release -Force
- 
-      - name: Package
-        shell: pwsh
-        run: Compress-Archive -Path build/Release/* -DestinationPath katool-windows-x64.zip -Force
- 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+          $exe = Get-ChildItem -Path build -Filter *.exe -Recurse | Where-Object { $_.Name -notmatch 'CMake|test|Qt' } | Select-Object -First 1
+          if (-not $exe) { throw "build 里没有 exe" }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $exe.FullName dist\
+          windeployqt --release --compiler-runtime --no-translations "dist\$($exe.Name)"
+          Copy-Item "C:\Program Files\OpenSSL-Win64\bin\*.dll" dist -Force -ErrorAction SilentlyContinue
+          Compress-Archive -Path dist\* -DestinationPath katool-win64.zip -Force
+      - uses: actions/upload-artifact@v4
         with:
-          name: katool-windows-x64
-          path: katool-windows-x64.zip
- 
-      - name: Create Release
+          name: katool-win64
+          path: katool-win64.zip
+      - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
         with:
-          files: katool-windows-x64.zip
+          files: katool-win64.zip
+          fail_on_unmatched_files: true
           generate_release_notes: true
