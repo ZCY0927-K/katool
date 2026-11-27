@@ -1,0 +1,51 @@
+# --- 本地补丁备份（历史遗留，绝不提交）---
+.bak_*/
+.bak_repo_*/
+*.bak
+*.bak[0-9]*
+*.bak[0-9][0-9]*
+*.orig
+*.rej
+ 
+# --- 构建产物 ---
+build/
+build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+compile_commands.json
+*.o
+*.so
+*.a
+katool
+katool_autogen/
+ 
+# --- Qt / IDE ---
+*.user
+*.user.*
+*.autosave
+.qtcreator/
+*.pro.user
+moc_*.cpp
+qrc_*.cpp
+ui_*.h
+ 
+# --- 本地数据 / 密钥（绝不提交）---
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.key
+*.pem
+.env
+.env.*
+secrets.*
+ 
+# --- 系统 / 编辑器 ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
