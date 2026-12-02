@@ -1,4 +1,5 @@
 #pragma once
+#include <QStandardPaths>
 // 跨平台小工具：数据目录、~ 展开、路径越界判断、进程输出解码、默认工作区目录
 #include <QByteArray>
 #include <QDir>

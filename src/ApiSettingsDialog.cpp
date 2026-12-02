@@ -115,7 +115,6 @@ ApiSettingsDialog::ApiSettingsDialog(Store *store, QWidget *parent)
     connect(m_enabled, &QCheckBox::toggled, this, &ApiSettingsDialog::markDirty);
 
     refreshList();
-    if (m_list->count() > 0) m_list->setCurrentRow(0);
 }
 
 void ApiSettingsDialog::markDirty() { if (!m_loading) m_dirty = true; }
@@ -133,6 +132,11 @@ void ApiSettingsDialog::refreshList(int selectId) {
     if (selectId < 0 && m_list->count() > 0)
         selectId = m_list->item(0)->data(Qt::UserRole).toInt();
     selectIdInList(selectId);
+    // Selection signals are blocked: synchronize the form explicitly.
+    auto *cur = m_list->currentItem();
+    m_currentId = cur ? cur->data(Qt::UserRole).toInt() : -1;
+    if (m_currentId >= 0) loadIntoForm(m_store->getProfile(m_currentId));
+    else clearForm();
 }
 
 void ApiSettingsDialog::selectIdInList(int id) {
@@ -184,6 +188,7 @@ void ApiSettingsDialog::onSelectionChanged() {
         if (ret == QMessageBox::Save && !onSave()) { selectIdInList(m_currentId); return; }
     }
     m_currentId = newId;
+    selectIdInList(newId);
     if (newId < 0) { clearForm(); return; }
     loadIntoForm(m_store->getProfile(newId));
 }
@@ -239,7 +244,11 @@ void ApiSettingsDialog::onDelete() {
     if (m_currentId < 0) return;
     if (QMessageBox::question(this, tr("Delete"),
             tr("确定删除该配置？")) != QMessageBox::Yes) return;
-    m_store->deleteProfile(m_currentId);
+    if (!m_store->deleteProfile(m_currentId)) {
+        QMessageBox::critical(this, tr("Delete"),
+            tr("删除失败：%1").arg(m_store->lastError()));
+        return;
+    }
     m_currentId = -1;
     clearForm();
     refreshList();
