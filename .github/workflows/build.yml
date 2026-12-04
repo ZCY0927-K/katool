@@ -23,8 +23,10 @@ jobs:
           cmake --build build --config Release --parallel
       - name: pack
         run: |
-          $exe = Get-ChildItem -Path build -Filter *.exe -Recurse | Where-Object { $_.Name -notmatch 'CMake|test|Qt' } | Select-Object -First 1
-          if (-not $exe) { throw "build 里没有 exe" }
+          # 修复：精确按文件名找 exe，避免捡到 CMake 残留的 CompilerIdCXX.exe
+          $exe = Get-ChildItem -Path build -Recurse -Filter katool.exe -File | Select-Object -First 1
+          if (-not $exe) { throw "build 里找不到 katool.exe" }
+          Write-Host "找到 exe: $($exe.FullName)"
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item $exe.FullName dist\
           windeployqt --release --compiler-runtime --no-translations "dist\$($exe.Name)"
